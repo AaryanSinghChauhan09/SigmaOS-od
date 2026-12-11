@@ -1,6 +1,6 @@
 # SigmaOS-od
 
-od(1)-compatible file concatenation
+od(1)-compatible file dump in octal and other formats
 
 Part of the SigmaOS multi-repository component ecosystem.
 

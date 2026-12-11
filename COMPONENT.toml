@@ -1,0 +1,17 @@
+[component]
+name = "SigmaOS-od"
+tier = 2
+stability = "stable"
+language = "rust"
+license = "GPL-3.0-or-later"
+description = "od(1)-compatible file dump in octal and other formats"
+upstream = []
+
+[contract]
+provides = ["od"]
+depends_on = []
+
+[maturity]
+status = "Implemented"
+test_evidence = "6 integration tests; output verified vs GNU od"
+next_milestone = "Maintained"

@@ -44,7 +44,7 @@ Mandatory arguments to long options are mandatory for short options too.\n  \
                                 32 is implied when BYTES is not specified\n      \
                                 --traditional           accept arguments in third form above\n      \
                                 --help        display this help and exit\n      \
-                                --version     output version information and exit\n\n\
+                                --version     output version information and exit\n\n\n\
 Traditional format specifications may be intermixed; they accumulate:\n  \
   -a   same as -t a,  select named characters, ignoring high-order bit\n  \
   -b   same as -t o1, select octal bytes\n  \
@@ -55,7 +55,7 @@ Traditional format specifications may be intermixed; they accumulate:\n  \
   -l   same as -t dL, select decimal longs\n  \
   -o   same as -t o2, select octal 2-byte units\n  \
   -s   same as -t d2, select decimal 2-byte units\n  \
-  -x   same as -t x2, select hexadecimal 2-byte units\n\n\
+  -x   same as -t x2, select hexadecimal 2-byte units\n\n\n\
 TYPE is made up of one or more of these specifications:\n  \
   a          named character, ignoring high-order bit\n  \
   c          printable character or backslash escape\n  \
@@ -69,7 +69,7 @@ sizeof(char), S for sizeof(short), I for sizeof(int) or L for\n\
 sizeof(long).  If TYPE is f, SIZE may also be F for sizeof(float), D\n\
 for sizeof(double) or L for sizeof(long double).\n\n\
 Adding a z suffix to any type displays printable characters at the end of\n\
-each output line.\n\n\
+each output line.\n\n\n\
 BYTES is hex with 0x or 0X prefix, and may have a multiplier suffix:\n  \
   b    512\n  \
   KB   1000\n  \
@@ -652,7 +652,7 @@ fn parse_args(args: &[OsString]) -> Opts {
                     let h = HELP
                         .replacen("Usage: od", &format!("Usage: {}", p), 1)
                         .replacen("or:  od", &format!("or:  {}", p), 2);
-                    print!("{}", h);
+                    print!("{}", with_translation_line(&h));
                     process::exit(0);
                 }
                 "version" => {
@@ -1136,6 +1136,70 @@ fn phase_dump(items: Vec<Item>, ok: &mut bool, budget: u64) -> Vec<u8> {
         }
     }
     data
+}
+
+/// Whether the resolved LC_MESSAGES locale name starts with "en_", which
+/// suppresses the translation-bugs line in GNU --help output
+/// (coreutils emit_ancillary_info). LC_ALL > LC_MESSAGES > LANG; an
+/// "en_*" locale that is not installed resolves to "C" instead.
+fn lc_messages_is_en() -> bool {
+    let candidate = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .find(|v| !v.is_empty())
+        .map(|v| v.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "C".to_string());
+    candidate.starts_with("en_") && locale_installed(&candidate)
+}
+
+fn locale_installed(name: &str) -> bool {
+    use std::sync::OnceLock;
+    static LIST: OnceLock<Vec<String>> = OnceLock::new();
+    let list = LIST.get_or_init(|| {
+        std::process::Command::new("locale")
+            .arg("-a")
+            .output()
+            .map(|o| {
+                String::from_utf8_lossy(&o.stdout)
+                    .lines()
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
+    let want = split_locale(name);
+    list.iter()
+        .map(|e| split_locale(e.trim()))
+        .any(|(l, c)| l == want.0 && c == want.1)
+}
+
+fn split_locale(name: &str) -> (String, String) {
+    match name.split_once('.') {
+        Some((l, c)) => (l.to_string(), normalize_codeset(c)),
+        None => (name.to_string(), String::new()),
+    }
+}
+
+fn normalize_codeset(codeset: &str) -> String {
+    codeset
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Insert the translation-bugs line after the online-help footer when
+/// the locale calls for it, mirroring coreutils emit_ancillary_info().
+fn with_translation_line(help: &str) -> String {
+    if lc_messages_is_en() {
+        return help.to_string();
+    }
+    const ANCHOR: &str = "GNU coreutils online help: <https://www.gnu.org/software/coreutils/>\n";
+    help.replacen(
+        ANCHOR,
+        &format!("{ANCHOR}Report any translation bugs to <https://translationproject.org/team/>\n"),
+        1,
+    )
 }
 
 fn main() {

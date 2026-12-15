@@ -3,7 +3,7 @@
 //! traditional operand-offset forms, pseudo-start labels, size strings.
 #![forbid(unsafe_code)]
 
-use sigmaos_od::{compute_block, decode_format_string, dump, dump_strings, Addr};
+use sigmaos_od::{compute_block, decode_format_string, dump, dump_strings, quotef, Addr};
 use std::env;
 use std::ffi::OsString;
 use std::fs::File;
@@ -785,18 +785,6 @@ fn parse_args(args: &[OsString]) -> Opts {
 // file reading
 // ------------------------------------------------------------------
 
-fn quotef(s: &str) -> String {
-    // gnulib quotef: shell-escape quoting only when needed
-    if !s.is_empty()
-        && s.chars()
-            .all(|c| c.is_ascii_alphanumeric() || "_.,:/@%+=-".contains(c))
-    {
-        s.to_string()
-    } else {
-        format!("'{}'", s.replace('\'', "'\\''"))
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum InKind {
     /// regular file: skip consumes min(skip, size)
@@ -867,7 +855,7 @@ fn os_msg(e: &std::io::Error) -> String {
 }
 
 /// Try to open one input operand. `Err` carries the diagnostic body.
-fn open_one(f: &str) -> Result<(InKind, Src, u64), String> {
+fn open_one(f: &str) -> Result<(InKind, Src, u64), Vec<u8>> {
     if f == "-" {
         return Ok((stdin_kind(), Src::Stdin, stdin_len()));
     }
@@ -877,7 +865,12 @@ fn open_one(f: &str) -> Result<(InKind, Src, u64), String> {
             let len = fh.metadata().map(|m| m.len()).unwrap_or(0);
             Ok((kind, Src::File(fh), len))
         }
-        Err(e) => Err(format!("{}: {}", quotef(f), os_msg(&e))),
+        Err(e) => {
+            let mut m = quotef(f.as_bytes());
+            m.extend_from_slice(b": ");
+            m.extend_from_slice(os_msg(&e).as_bytes());
+            Err(m)
+        }
     }
 }
 
@@ -925,7 +918,11 @@ fn phase_skip(files: &[String], skip: u64) -> (Vec<Item>, bool, bool) {
                 break;
             }
             Err(m) => {
-                eprintln!("{}: {}", prog(), m);
+                let mut msg = prog().into_bytes();
+                msg.extend_from_slice(b": ");
+                msg.extend_from_slice(&m);
+                msg.push(b'\n');
+                let _ = io::stderr().write_all(&msg);
                 ok = false;
                 i += 1;
             }
@@ -1004,12 +1001,17 @@ fn phase_skip(files: &[String], skip: u64) -> (Vec<Item>, bool, bool) {
                         // whole input consumed by skip; move on
                     }
                     Err(e) => {
-                        let name = if list[ci] == "-" {
-                            "standard input".to_string()
+                        let mut msg = prog().into_bytes();
+                        msg.extend_from_slice(b": ");
+                        if list[ci] == "-" {
+                            msg.extend_from_slice(b"standard input");
                         } else {
-                            quotef(list[ci])
-                        };
-                        eprintln!("{}: {}: {}", prog(), name, os_msg(&e));
+                            msg.extend_from_slice(&quotef(list[ci].as_bytes()));
+                        }
+                        msg.extend_from_slice(b": ");
+                        msg.extend_from_slice(os_msg(&e).as_bytes());
+                        msg.push(b'\n');
+                        let _ = io::stderr().write_all(&msg);
                         ok = false;
                         rem = 0;
                         boundary = ci;
@@ -1032,7 +1034,11 @@ fn phase_skip(files: &[String], skip: u64) -> (Vec<Item>, bool, bool) {
                     break;
                 }
                 Err(m) => {
-                    eprintln!("{}: {}", prog(), m);
+                    let mut msg = prog().into_bytes();
+                    msg.extend_from_slice(b": ");
+                    msg.extend_from_slice(&m);
+                    msg.push(b'\n');
+                    let _ = io::stderr().write_all(&msg);
                     ok = false;
                     i += 1;
                 }
@@ -1104,14 +1110,26 @@ fn phase_dump(items: Vec<Item>, ok: &mut bool, budget: u64) -> Vec<u8> {
                     match f.read_to_end(&mut v) {
                         Ok(_) => push(&v, &mut left, &mut data),
                         Err(e) => {
-                            eprintln!("{}: {}: {}", prog(), quotef(&path), os_msg(&e));
+                            let mut msg = prog().into_bytes();
+                            msg.extend_from_slice(b": ");
+                            msg.extend_from_slice(&quotef(path.as_bytes()));
+                            msg.extend_from_slice(b": ");
+                            msg.extend_from_slice(os_msg(&e).as_bytes());
+                            msg.push(b'\n');
+                            let _ = io::stderr().write_all(&msg);
                             *ok = false;
                             break 'outer;
                         }
                     }
                 }
                 Err(e) => {
-                    eprintln!("{}: {}: {}", prog(), quotef(&path), os_msg(&e));
+                    let mut msg = prog().into_bytes();
+                    msg.extend_from_slice(b": ");
+                    msg.extend_from_slice(&quotef(path.as_bytes()));
+                    msg.extend_from_slice(b": ");
+                    msg.extend_from_slice(os_msg(&e).as_bytes());
+                    msg.push(b'\n');
+                    let _ = io::stderr().write_all(&msg);
                     *ok = false;
                 }
             },

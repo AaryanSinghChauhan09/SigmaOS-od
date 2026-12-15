@@ -1063,21 +1063,34 @@ fn phase_skip(files: &[String], skip: u64) -> (Vec<Item>, bool, bool) {
 
 /// Dump phase: resolve pending sources to bytes, printing errors now
 /// (these follow the width warning, matching C's dump-time opens).
-fn phase_dump(items: Vec<Item>, ok: &mut bool) -> Vec<u8> {
+/// `budget` is the -N byte limit: C's dump() stops reading once
+/// current_offset reaches end_offset, so inputs lying entirely beyond
+/// the limit are never opened (and never diagnosed).
+fn phase_dump(items: Vec<Item>, ok: &mut bool, budget: u64) -> Vec<u8> {
     let mut data = Vec::new();
-    for it in items {
+    let mut left = budget;
+    'outer: for it in items {
+        if left == 0 {
+            break;
+        }
+        let push = |v: &[u8], left: &mut u64, data: &mut Vec<u8>| {
+            let n = (*left as usize).min(v.len());
+            data.extend_from_slice(&v[..n]);
+            *left -= n as u64;
+        };
         match it {
-            Item::Bytes(v) => data.extend_from_slice(&v),
+            Item::Bytes(v) => push(&v, &mut left, &mut data),
             Item::Stdin { off } => {
                 let mut v = Vec::new();
                 match io::stdin().read_to_end(&mut v) {
                     Ok(_) => {
                         let s = (off as usize).min(v.len());
-                        data.extend_from_slice(&v[s..]);
+                        push(&v[s..], &mut left, &mut data);
                     }
                     Err(e) => {
                         eprintln!("{}: standard input: {}", prog(), os_msg(&e));
                         *ok = false;
+                        break 'outer;
                     }
                 }
             }
@@ -1089,10 +1102,11 @@ fn phase_dump(items: Vec<Item>, ok: &mut bool) -> Vec<u8> {
                     }
                     let mut v = Vec::new();
                     match f.read_to_end(&mut v) {
-                        Ok(_) => data.extend_from_slice(&v),
+                        Ok(_) => push(&v, &mut left, &mut data),
                         Err(e) => {
                             eprintln!("{}: {}: {}", prog(), quotef(&path), os_msg(&e));
                             *ok = false;
+                            break 'outer;
                         }
                     }
                 }
@@ -1243,7 +1257,7 @@ fn main() {
     }
 
     // ---- dump phase: resolve inputs, printing errors as encountered ----
-    let data = phase_dump(items, &mut ok);
+    let data = phase_dump(items, &mut ok, o.limit.unwrap_or(u64::MAX));
     let (dump_data, dump_end) = if let Some(l) = o.limit {
         let n = (l as usize).min(data.len());
         (&data[..n], end_offset)

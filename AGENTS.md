@@ -24,3 +24,7 @@ cargo fmt --check
 ## Component notes
 
 - od(1)-compatible file concatenation
+
+## Repository Skill
+
+- Read `.agents/skills/sigmaos-od-maintenance/SKILL.md` before changing code, tests, manifests, or documentation.

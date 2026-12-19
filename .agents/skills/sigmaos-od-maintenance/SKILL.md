@@ -1,6 +1,6 @@
 ---
 name: sigmaos-od-maintenance
-description: Maintain SigmaOS-od (system): od(1)-compatible file dump in octal and other formats
+description: "Maintain SigmaOS-od (system): od(1)-compatible file dump in octal and other formats"
 ---
 
 # SigmaOS-od Maintenance & Parity Skill

@@ -582,7 +582,7 @@ fn parse_args(args: &[OsString]) -> Opts {
                 eprintln!(
                     "{}: option '--{}' is ambiguous; possibilities: {}",
                     prog(),
-                    name,
+                    body,
                     poss.join(" ")
                 );
                 try_help();

@@ -4,7 +4,7 @@ od(1)-compatible file dump in octal and other formats
 
 ## Overview
 
-`SigmaOS-od` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-od` — od(1)-compatible file dump in octal and other formats. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 

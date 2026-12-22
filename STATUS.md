@@ -15,7 +15,7 @@
 
 ## Contract
 
-- Provides:  od
+- Provides:  `od`
 - Depends on:  
 - Interconnect hook: `tools-sigmaos.sh`
 

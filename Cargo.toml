@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.75"
 authors = ["SigmaOS Contributors"]
-description = "SigmaOS od — dump files in octal and other formats"
+description = "od(1)-compatible file dump in octal and other formats"
 license = "GPL-3.0-or-later"
 publish = false
 
